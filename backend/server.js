@@ -39,8 +39,26 @@ app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
+app.get('/', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'SpendWise API is running',
+    health: '/api/health',
+  });
+});
+
 app.get('/api/health', (_req, res) => {
   res.status(200).json({ success: true, status: 'ok', timestamp: new Date().toISOString() });
+});
+
+// Ensure MongoDB is connected before handling API requests (essential for Vercel serverless)
+app.use('/api', async (_req, _res, next) => {
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.use('/api/auth', authRoutes);
@@ -52,13 +70,14 @@ app.use('/api/categories', categoryRoutes);
 app.use(notFound);
 app.use(errorHandler);
 
-const startServer = async () => {
-  await connectDB();
-  app.listen(env.PORT, () => {
-    console.log(`Server running in ${env.NODE_ENV} mode on port ${env.PORT}`);
-  });
-};
-
-startServer();
+if (!process.env.VERCEL) {
+  connectDB()
+    .then(() => {
+      app.listen(env.PORT, () => {
+        console.log(`Server running in ${env.NODE_ENV} mode on port ${env.PORT}`);
+      });
+    })
+    .catch(() => process.exit(1));
+}
 
 export default app;
