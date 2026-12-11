@@ -15,6 +15,7 @@ const app = express();
 
 const allowedOrigins = new Set([
   ...(env.CLIENT_URL ? env.CLIENT_URL.split(',').map((u) => u.trim()) : []),
+  'https://split-expense-tracker-iota.vercel.app',
   'http://localhost:5173',
   'http://localhost',
   'https://localhost',
