@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { authService } from '../services/authService';
 import { useTheme } from './ThemeContext';
-import { hideSplashScreen, NativeTokenStorage } from '../utils/nativeBridge';
 
 const AuthContext = createContext();
 
@@ -21,7 +20,6 @@ export const AuthProvider = ({ children }) => {
       setUser(null);
     } finally {
       setLoading(false);
-      hideSplashScreen();
     }
   }, [setTheme]);
 
@@ -31,9 +29,6 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (payload) => {
     const data = await authService.register(payload);
-    if (data.token) {
-      await NativeTokenStorage.setToken(data.token);
-    }
     setUser(data.user);
     if (data.user?.theme) setTheme(data.user.theme);
     return data;
@@ -41,9 +36,6 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (payload) => {
     const data = await authService.login(payload);
-    if (data.token) {
-      await NativeTokenStorage.setToken(data.token);
-    }
     setUser(data.user);
     if (data.user?.theme) setTheme(data.user.theme);
     return data;
@@ -53,7 +45,6 @@ export const AuthProvider = ({ children }) => {
     try {
       await authService.logout();
     } finally {
-      await NativeTokenStorage.clearToken();
       setUser(null);
     }
   };

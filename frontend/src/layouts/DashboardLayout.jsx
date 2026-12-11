@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { App as CapacitorApp } from '@capacitor/app';
 import {
   BarChart3,
   CalendarDays,
@@ -21,10 +20,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useRefresh } from '../context/RefreshContext';
-import { hapticImpact, isNativeAndroid } from '../utils/nativeBridge';
 import { ExpenseFormModal } from '../components/ExpenseFormModal';
-import { BottomNav } from '../components/BottomNav';
-import { OfflineBanner } from '../components/OfflineBanner';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -55,49 +51,8 @@ export const DashboardLayout = () => {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
-  const lastBackPressRef = useRef(0);
 
   const pageTitle = ROUTE_TITLES[location.pathname] || 'SpendWise';
-
-  // Handle Android hardware back button properly
-  useEffect(() => {
-    if (!isNativeAndroid()) return undefined;
-
-    let listenerHandle = null;
-    const setupBackHandler = async () => {
-      listenerHandle = await CapacitorApp.addListener('backButton', ({ canGoBack }) => {
-        if (addModalOpen) {
-          setAddModalOpen(false);
-          return;
-        }
-        if (sidebarOpen) {
-          setSidebarOpen(false);
-          return;
-        }
-        if (location.pathname !== '/dashboard' && canGoBack) {
-          navigate(-1);
-          return;
-        }
-        if (location.pathname !== '/dashboard') {
-          navigate('/dashboard');
-          return;
-        }
-
-        const now = Date.now();
-        if (now - lastBackPressRef.current < 2000) {
-          CapacitorApp.exitApp();
-        } else {
-          lastBackPressRef.current = now;
-          toast('Press back again to exit SpendWise', { duration: 2000, id: 'exit-prompt' });
-        }
-      });
-    };
-
-    setupBackHandler();
-    return () => {
-      listenerHandle?.remove?.();
-    };
-  }, [addModalOpen, sidebarOpen, location.pathname, navigate]);
 
   const handleLogout = async () => {
     try {
@@ -110,7 +65,6 @@ export const DashboardLayout = () => {
   };
 
   const handleThemeToggle = async () => {
-    hapticImpact('light');
     const nextTheme = theme === 'dark' ? 'light' : 'dark';
     toggleTheme();
     try {
@@ -128,7 +82,7 @@ export const DashboardLayout = () => {
     .toUpperCase();
 
   const SidebarContent = () => (
-    <div className="flex flex-col h-full pt-safe pb-safe">
+    <div className="flex flex-col h-full">
       <div className="flex items-center justify-between px-5 h-16 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-secondary text-white flex items-center justify-center shadow-sm">
@@ -146,7 +100,8 @@ export const DashboardLayout = () => {
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
-          className="lg:hidden p-2 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+          className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+          aria-label="Close menu"
         >
           <X className="w-5 h-5" />
         </button>
@@ -157,10 +112,9 @@ export const DashboardLayout = () => {
           type="button"
           onClick={() => {
             setSidebarOpen(false);
-            hapticImpact('medium');
             setAddModalOpen(true);
           }}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl bg-gradient-to-r from-primary to-secondary text-white text-sm font-semibold shadow-sm hover:opacity-95 transition-all"
+          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-primary to-secondary text-white text-sm font-semibold shadow-sm hover:opacity-95 transition-all"
         >
           <Plus className="w-4 h-4" />
           <span>Add Expense</span>
@@ -176,7 +130,7 @@ export const DashboardLayout = () => {
               to={item.to}
               onClick={() => setSidebarOpen(false)}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-all ${
+                `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all ${
                   isActive
                     ? 'bg-primary text-white shadow-sm'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-navy dark:hover:text-white'
@@ -207,7 +161,7 @@ export const DashboardLayout = () => {
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-danger bg-red-50/70 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-950/60 transition-colors"
+          className="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-danger bg-red-50/70 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-950/60 transition-colors"
         >
           <LogOut className="w-3.5 h-3.5" />
           <span>Sign Out</span>
@@ -217,7 +171,7 @@ export const DashboardLayout = () => {
   );
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC] dark:bg-[#0B1120] overflow-x-hidden">
+    <div className="min-h-screen flex bg-[#F8FAFC] dark:bg-[#0B1120]">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:block w-64 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 sticky top-0 h-screen">
         <SidebarContent />
@@ -238,62 +192,51 @@ export const DashboardLayout = () => {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 pt-safe bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
-          <div className="h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => {
-                  hapticImpact('light');
-                  setSidebarOpen(true);
-                }}
-                className="lg:hidden p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                aria-label="Open menu"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
-              <h1 className="text-lg sm:text-xl font-bold text-navy dark:text-white truncate">
-                {pageTitle}
-              </h1>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={handleThemeToggle}
-                className="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-                title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-                aria-label="Toggle theme"
-              >
-                {theme === 'dark' ? (
-                  <Sun className="w-4 h-4 text-amber-400" />
-                ) : (
-                  <Moon className="w-4 h-4" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  hapticImpact('medium');
-                  setAddModalOpen(true);
-                }}
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xl bg-primary hover:bg-primary-700 text-white text-sm font-semibold shadow-sm transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Add Expense</span>
-              </button>
-            </div>
+        <header className="sticky top-0 z-30 h-16 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              aria-label="Open menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <h1 className="text-lg sm:text-xl font-bold text-navy dark:text-white truncate">
+              {pageTitle}
+            </h1>
           </div>
-          <OfflineBanner />
+
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleThemeToggle}
+              className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label="Toggle theme"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAddModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-700 text-white text-sm font-semibold shadow-sm transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="hidden sm:inline">Add Expense</span>
+            </button>
+          </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-28 lg:pb-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           <Outlet />
         </main>
       </div>
-
-      <BottomNav onAddExpense={() => setAddModalOpen(true)} />
 
       <ExpenseFormModal
         open={addModalOpen}

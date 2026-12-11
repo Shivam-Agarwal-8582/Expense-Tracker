@@ -1,17 +1,29 @@
-import api from './api';
+import api, { normalizeEntity } from './api';
 
 export const categoryService = {
   getAll: async () => {
     const { data } = await api.get('/categories');
-    return data;
+    const payload = data.data || {};
+    return {
+      ...payload,
+      categories: (payload.categories || []).map(normalizeEntity),
+    };
   },
   create: async (payload) => {
     const { data } = await api.post('/categories', payload);
-    return data;
+    return {
+      success: data.success,
+      message: data.message,
+      category: normalizeEntity(data.data?.category),
+    };
   },
   update: async (id, payload) => {
     const { data } = await api.put(`/categories/${id}`, payload);
-    return data;
+    return {
+      success: data.success,
+      message: data.message,
+      category: normalizeEntity(data.data?.category),
+    };
   },
   remove: async (id) => {
     const { data } = await api.delete(`/categories/${id}`);

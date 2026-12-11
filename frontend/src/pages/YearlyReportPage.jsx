@@ -64,14 +64,10 @@ export const YearlyReportPage = () => {
     fetchReport();
   }, [fetchReport, refreshTick]);
 
-  const handleExportPDF = async () => {
+  const handleExportPDF = () => {
     if (!report) return;
-    try {
-      await exportYearlyReportPDF(report, currency, user?.name || 'User');
-      toast.success(`Yearly PDF report (${year}) ready`);
-    } catch (err) {
-      toast.error(err.message || 'Could not export PDF');
-    }
+    exportYearlyReportPDF(report, currency, user?.name || 'User');
+    toast.success(`Yearly PDF report (${year}) downloaded`);
   };
 
   return (

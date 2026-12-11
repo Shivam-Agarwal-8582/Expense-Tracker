@@ -2,12 +2,10 @@ import { useEffect, useState } from 'react';
 import { Calendar, Plus, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useCategories } from '../context/CategoryContext';
-import { useNetwork } from '../context/NetworkContext';
 import { useCurrency } from '../hooks/useCurrency';
 import { expenseService } from '../services/expenseService';
 import { CATEGORY_COLOR_OPTIONS, PAYMENT_METHODS } from '../utils/constants';
 import { getLocalTodayStr, toDateInputValue } from '../utils/formatDate';
-import { hapticImpact, hapticNotification } from '../utils/nativeBridge';
 
 export const ExpenseFormModal = ({
   open,
@@ -17,8 +15,6 @@ export const ExpenseFormModal = ({
   defaultDate = null,
 }) => {
   const { categories, addCategory } = useCategories();
-  const { isOnline, unsavedDraft, saveFormDraft, clearFormDraft, queueOfflineExpense } =
-    useNetwork();
   const { symbol } = useCurrency();
   const isEditing = Boolean(initialExpense?._id);
 
@@ -53,15 +49,6 @@ export const ExpenseFormModal = ({
         paymentMethod: initialExpense.paymentMethod || 'UPI',
         description: initialExpense.description || '',
       });
-    } else if (unsavedDraft && !defaultDate) {
-      setForm({
-        title: unsavedDraft.title || '',
-        amount: unsavedDraft.amount || '',
-        category: unsavedDraft.category || categories[0]?.name || 'Food & Dining',
-        date: unsavedDraft.date || getLocalTodayStr(),
-        paymentMethod: unsavedDraft.paymentMethod || 'UPI',
-        description: unsavedDraft.description || '',
-      });
     } else {
       setForm({
         title: '',
@@ -72,17 +59,9 @@ export const ExpenseFormModal = ({
         description: '',
       });
     }
-  }, [open, initialExpense, defaultDate, categories, unsavedDraft]);
+  }, [open, initialExpense, defaultDate, categories]);
 
   if (!open) return null;
-
-  const updateField = (field, value) => {
-    const next = { ...form, [field]: value };
-    setForm(next);
-    if (!isEditing) {
-      saveFormDraft(next);
-    }
-  };
 
   const validate = () => {
     const nextErrors = {};
@@ -102,27 +81,17 @@ export const ExpenseFormModal = ({
     e.preventDefault();
     if (!validate()) return;
 
-    const payload = {
-      title: form.title.trim(),
-      amount: Number(form.amount),
-      category: form.category,
-      date: form.date,
-      paymentMethod: form.paymentMethod,
-      description: form.description.trim(),
-    };
-
-    // If offline while adding new expense, queue cleanly without falsely claiming saved in DB
-    if (!isOnline && !isEditing) {
-      await queueOfflineExpense(payload);
-      await clearFormDraft();
-      hapticNotification('warning');
-      toast('Offline: queued for sync when connection returns', { icon: '📶' });
-      onClose();
-      return;
-    }
-
     setSubmitting(true);
     try {
+      const payload = {
+        title: form.title.trim(),
+        amount: Number(form.amount),
+        category: form.category,
+        date: form.date,
+        paymentMethod: form.paymentMethod,
+        description: form.description.trim(),
+      };
+
       let saved;
       if (isEditing) {
         const res = await expenseService.update(initialExpense._id, payload);
@@ -131,23 +100,12 @@ export const ExpenseFormModal = ({
       } else {
         const res = await expenseService.create(payload);
         saved = res.expense;
-        await clearFormDraft();
         toast.success('Expense added');
       }
 
-      hapticNotification('success');
       onSuccess?.(saved);
       onClose();
     } catch (err) {
-      if (err.isNetworkError && !isEditing) {
-        await queueOfflineExpense(payload);
-        await clearFormDraft();
-        hapticNotification('warning');
-        toast('Connection dropped: queued expense for sync once online', { icon: '📶' });
-        onClose();
-        return;
-      }
-      hapticNotification('error');
       toast.error(err.message || 'Failed to save expense');
     } finally {
       setSubmitting(false);
@@ -166,10 +124,9 @@ export const ExpenseFormModal = ({
         color: newCatColor,
         icon: 'Tag',
       });
-      updateField('category', created.name);
+      setForm((prev) => ({ ...prev, category: created.name }));
       setNewCatName('');
       setShowNewCat(false);
-      hapticImpact('light');
       toast.success(`Category "${created.name}" created`);
     } catch (err) {
       toast.error(err.message || 'Could not create category');
@@ -179,9 +136,9 @@ export const ExpenseFormModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/50 backdrop-blur-sm">
-      <div className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden pb-safe">
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-gradient-to-r from-primary/5 to-secondary/5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+      <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-gradient-to-r from-primary/5 to-secondary/5">
           <div>
             <h2 className="text-lg font-bold text-navy dark:text-white">
               {isEditing ? 'Edit Expense' : 'Add New Expense'}
@@ -195,14 +152,14 @@ export const ExpenseFormModal = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
               Expense Title *
@@ -210,9 +167,9 @@ export const ExpenseFormModal = ({
             <input
               type="text"
               value={form.title}
-              onChange={(e) => updateField('title', e.target.value)}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
               placeholder="e.g., Morning Coffee, Groceries, Petrol"
-              className="w-full px-3.5 py-3 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-sm text-navy dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-sm text-navy dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
             />
             {errors.title && <p className="text-xs text-danger mt-1">{errors.title}</p>}
           </div>
@@ -228,13 +185,12 @@ export const ExpenseFormModal = ({
                 </span>
                 <input
                   type="number"
-                  inputMode="decimal"
                   step="0.01"
                   min="0.01"
                   value={form.amount}
-                  onChange={(e) => updateField('amount', e.target.value)}
+                  onChange={(e) => setForm({ ...form, amount: e.target.value })}
                   placeholder="0.00"
-                  className="w-full pl-9 pr-3.5 py-3 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-sm font-semibold text-navy dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                  className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-sm font-semibold text-navy dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
                 />
               </div>
               {errors.amount && <p className="text-xs text-danger mt-1">{errors.amount}</p>}
@@ -249,8 +205,8 @@ export const ExpenseFormModal = ({
                 <input
                   type="date"
                   value={form.date}
-                  onChange={(e) => updateField('date', e.target.value)}
-                  className="w-full pl-10 pr-3.5 py-3 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-sm text-navy dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                  onChange={(e) => setForm({ ...form, date: e.target.value })}
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-sm text-navy dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
                 />
               </div>
               {errors.date && <p className="text-xs text-danger mt-1">{errors.date}</p>}
@@ -274,8 +230,8 @@ export const ExpenseFormModal = ({
               </div>
               <select
                 value={form.category}
-                onChange={(e) => updateField('category', e.target.value)}
-                className="w-full px-3.5 py-3 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-sm text-navy dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                onChange={(e) => setForm({ ...form, category: e.target.value })}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-sm text-navy dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
               >
                 {categories.map((cat) => (
                   <option key={cat._id || cat.name} value={cat.name}>
@@ -292,8 +248,8 @@ export const ExpenseFormModal = ({
               </label>
               <select
                 value={form.paymentMethod}
-                onChange={(e) => updateField('paymentMethod', e.target.value)}
-                className="w-full px-3.5 py-3 min-h-[44px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-sm text-navy dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                onChange={(e) => setForm({ ...form, paymentMethod: e.target.value })}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-sm text-navy dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
               >
                 {PAYMENT_METHODS.map((method) => (
                   <option key={method} value={method}>
@@ -327,24 +283,24 @@ export const ExpenseFormModal = ({
                   value={newCatName}
                   onChange={(e) => setNewCatName(e.target.value)}
                   placeholder="Category name (e.g. Subscriptions)"
-                  className="flex-1 px-3 py-2 min-h-[44px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-navy dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  className="flex-1 px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-navy dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30"
                 />
                 <button
                   type="button"
                   onClick={handleCreateCategory}
                   disabled={creatingCat}
-                  className="px-4 py-2 min-h-[44px] rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-700 disabled:opacity-60"
+                  className="px-3.5 py-2 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary-700 disabled:opacity-60"
                 >
                   {creatingCat ? 'Adding...' : 'Add'}
                 </button>
               </div>
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
                 {CATEGORY_COLOR_OPTIONS.map((c) => (
                   <button
                     key={c}
                     type="button"
                     onClick={() => setNewCatColor(c)}
-                    className={`w-6 h-6 rounded-full transition-transform ${
+                    className={`w-5 h-5 rounded-full transition-transform ${
                       newCatColor === c ? 'ring-2 ring-offset-2 ring-primary scale-110' : ''
                     }`}
                     style={{ backgroundColor: c }}
@@ -360,9 +316,9 @@ export const ExpenseFormModal = ({
               Description / Notes
             </label>
             <textarea
-              rows={2}
+              rows={3}
               value={form.description}
-              onChange={(e) => updateField('description', e.target.value)}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
               placeholder="Optional details about this expense..."
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-sm text-navy dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary resize-none"
             />
@@ -371,25 +327,20 @@ export const ExpenseFormModal = ({
           <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
-              onClick={() => {
-                if (!isEditing) clearFormDraft();
-                onClose();
-              }}
-              className="px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              onClick={onClose}
+              className="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-5 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-primary to-secondary hover:opacity-95 shadow-sm disabled:opacity-60 transition-all"
+              className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-primary to-secondary hover:opacity-95 shadow-sm disabled:opacity-60 transition-all"
             >
               {submitting
                 ? isEditing
                   ? 'Updating...'
                   : 'Saving...'
-                : !isOnline && !isEditing
-                ? 'Queue Offline'
                 : isEditing
                 ? 'Update Expense'
                 : 'Save Expense'}

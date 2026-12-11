@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { syncStatusBarTheme } from '../utils/nativeBridge';
 
 const ThemeContext = createContext();
 
@@ -13,7 +12,6 @@ export const ThemeProvider = ({ children }) => {
     } else {
       root.classList.remove('dark');
     }
-    syncStatusBarTheme(theme);
   }, [theme]);
 
   const setTheme = (nextTheme) => {

@@ -115,36 +115,28 @@ export const MonthlyReportPage = () => {
     }
   };
 
-  const handleExportPDF = async () => {
+  const handleExportPDF = () => {
     if (!report) return;
-    try {
-      await exportMonthlyReportPDF(report, currency, user?.name || 'User');
-      toast.success('Monthly PDF report ready');
-    } catch (err) {
-      toast.error(err.message || 'Could not export PDF');
-    }
+    exportMonthlyReportPDF(report, currency, user?.name || 'User');
+    toast.success('Monthly PDF report downloaded');
   };
 
-  const handleExportCSV = async () => {
+  const handleExportCSV = () => {
     const allExpenses = (report?.dateGroups || []).flatMap((g) => g.expenses || []);
     if (!allExpenses.length) {
       toast.error('No expenses in this month to export');
       return;
     }
-    try {
-      await exportExpensesToCSV(
-        allExpenses,
-        `expenses-${year}-${String(month).padStart(2, '0')}.csv`
-      );
-      toast.success('Monthly CSV ready');
-    } catch (err) {
-      toast.error(err.message || 'Could not export CSV');
-    }
+    exportExpensesToCSV(
+      allExpenses,
+      `expenses-${year}-${String(month).padStart(2, '0')}.csv`
+    );
+    toast.success('Monthly CSV downloaded');
   };
 
   return (
     <div className="space-y-6">
-      {/* Report Type Switcher (useful on mobile Bottom Nav) */}
+      {/* Report Type Switcher */}
       <div className="flex items-center gap-2">
         <span className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold">
           Monthly Report

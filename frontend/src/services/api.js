@@ -1,5 +1,4 @@
 import axios from 'axios';
-import { isNativePlatform, NativeTokenStorage } from '../utils/nativeBridge';
 
 const resolveBaseUrl = () => {
   const raw = import.meta.env.VITE_API_URL?.trim();
@@ -11,18 +10,41 @@ const resolveBaseUrl = () => {
 const api = axios.create({
   baseURL: resolveBaseUrl(),
   withCredentials: true,
+  xsrfCookieName: 'XSRF-TOKEN',
+  xsrfHeaderName: 'X-XSRF-TOKEN',
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
+const getCookieValue = (name) => {
+  if (typeof document === 'undefined') return null;
+  const prefix = `${name}=`;
+  const parts = document.cookie.split(';');
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      return decodeURIComponent(trimmed.slice(prefix.length));
+    }
+  }
+  return null;
+};
+
 api.interceptors.request.use(async (config) => {
-  if (isNativePlatform()) {
-    config.headers['X-Client-Platform'] = 'capacitor';
-    const token = await NativeTokenStorage.getToken();
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+  const method = (config.method || 'get').toLowerCase();
+  if (['post', 'put', 'patch', 'delete'].includes(method)) {
+    let csrfToken = getCookieValue('XSRF-TOKEN');
+    if (!csrfToken && !config.url?.includes('/auth/csrf')) {
+      try {
+        await api.get('/auth/csrf');
+        csrfToken = getCookieValue('XSRF-TOKEN');
+      } catch {
+        // Proceed and let backend validate
+      }
+    }
+    if (csrfToken) {
+      config.headers['X-XSRF-TOKEN'] = csrfToken;
     }
   }
   return config;
@@ -30,27 +52,25 @@ api.interceptors.request.use(async (config) => {
 
 api.interceptors.response.use(
   (response) => response,
-  async (error) => {
-    const isNetworkError = !error.response;
-    const status = error.response?.status;
-
-    if (status === 401 && isNativePlatform()) {
-      await NativeTokenStorage.clearToken();
-    }
-
-    const message = isNetworkError
-      ? 'Unable to reach server. Please check your internet connection.'
-      : error.response?.data?.message ||
-        error.message ||
-        'Something went wrong. Please try again.';
-
+  (error) => {
+    const message =
+      error.response?.data?.message ||
+      error.message ||
+      'Something went wrong. Please try again.';
     return Promise.reject({
       ...error,
       message,
-      status,
-      isNetworkError,
+      status: error.response?.status,
     });
   }
 );
+
+export const normalizeEntity = (item) => {
+  if (!item || typeof item !== 'object') return item;
+  return {
+    ...item,
+    _id: item.id ?? item._id,
+  };
+};
 
 export default api;

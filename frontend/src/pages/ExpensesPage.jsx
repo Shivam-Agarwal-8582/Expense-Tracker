@@ -100,18 +100,14 @@ export const ExpensesPage = () => {
     }
   };
 
-  const handleExportCSV = async () => {
+  const handleExportCSV = () => {
     if (!expenses.length) {
       toast.error('No expenses to export');
       return;
     }
-    try {
-      const suffix = startDate || endDate ? `${startDate || 'start'}_to_${endDate || 'end'}` : 'all';
-      await exportExpensesToCSV(expenses, `expenses-${suffix}.csv`);
-      toast.success('CSV exported');
-    } catch (err) {
-      toast.error(err.message || 'Could not export CSV');
-    }
+    const suffix = startDate || endDate ? `${startDate || 'start'}_to_${endDate || 'end'}` : 'all';
+    exportExpensesToCSV(expenses, `expenses-${suffix}.csv`);
+    toast.success('CSV exported');
   };
 
   return (

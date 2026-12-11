@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Bell,
   CalendarDays,
   Edit2,
   KeyRound,
@@ -20,10 +19,6 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useCategories } from '../context/CategoryContext';
 import { authService } from '../services/authService';
-import {
-  DEFAULT_NOTIFICATION_PREFS,
-  notificationService,
-} from '../services/notificationService';
 import {
   CATEGORY_COLOR_OPTIONS,
   CATEGORY_ICON_OPTIONS,
@@ -60,28 +55,6 @@ export const SettingsPage = () => {
   const [savingCat, setSavingCat] = useState(false);
   const [deletingCat, setDeletingCat] = useState(null);
   const [deletingCatLoading, setDeletingCatLoading] = useState(false);
-
-  // Optional notifications state
-  const [notifPrefs, setNotifPrefs] = useState(DEFAULT_NOTIFICATION_PREFS);
-
-  useEffect(() => {
-    notificationService.getPreferences().then(setNotifPrefs);
-  }, []);
-
-  const handleToggleNotif = async (key) => {
-    const nextVal = !notifPrefs[key];
-    if (nextVal) {
-      const perm = await notificationService.requestPermissionIfNeeded();
-      if (perm === 'denied') {
-        toast.error('Notifications are blocked in your device/browser settings');
-        return;
-      }
-    }
-    const next = { ...notifPrefs, [key]: nextVal };
-    setNotifPrefs(next);
-    await notificationService.savePreferences(next);
-    toast.success('Notification preference saved');
-  };
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
@@ -360,45 +333,12 @@ export const SettingsPage = () => {
         </div>
       </div>
 
-      {/* Mobile quick links to Budgets & Calendar + Optional Notifications */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 shadow-card space-y-4">
-          <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <Bell className="w-5 h-5 text-primary" />
-            <div>
-              <h2 className="text-base font-bold text-navy dark:text-white">
-                Notifications &amp; Reminders
-              </h2>
-              <p className="text-xs text-muted dark:text-slate-400">
-                Optional alerts (requires permission; ready for FCM on Android)
-              </p>
-            </div>
-          </div>
-
-          {[
-            { key: 'budgetAlerts', label: 'Budget alerts (approaching or exceeded)' },
-            { key: 'dailyReminder', label: 'Daily expense reminder' },
-            { key: 'monthlySummary', label: 'Monthly financial summary' },
-          ].map((item) => (
-            <label
-              key={item.key}
-              className="flex items-center justify-between gap-3 py-2 cursor-pointer"
-            >
-              <span className="text-sm text-navy dark:text-slate-200">{item.label}</span>
-              <input
-                type="checkbox"
-                checked={notifPrefs[item.key]}
-                onChange={() => handleToggleNotif(item.key)}
-                className="w-5 h-5 rounded accent-primary"
-              />
-            </label>
-          ))}
-        </div>
-
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 shadow-card space-y-3">
-          <h2 className="text-base font-bold text-navy dark:text-white pb-2 border-b border-slate-100 dark:border-slate-800">
-            Financial Tools
-          </h2>
+      {/* Quick Links to Budgets & Calendar */}
+      <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 shadow-card space-y-3">
+        <h2 className="text-base font-bold text-navy dark:text-white pb-2 border-b border-slate-100 dark:border-slate-800">
+          Financial Tools
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Link
             to="/budgets"
             className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 hover:bg-primary-50 dark:hover:bg-slate-800 transition-colors"

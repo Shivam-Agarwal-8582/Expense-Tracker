@@ -1,11 +1,8 @@
-import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
-import { Share } from '@capacitor/share';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { MONTH_NAMES } from './constants';
 import { getCurrencyMeta } from './formatCurrency';
 import { formatLongDate, toDateInputValue } from './formatDate';
-import { hapticNotification, isNativePlatform } from './nativeBridge';
 
 const formatPdfMoney = (amount, currencyCode = 'INR') => {
   const meta = getCurrencyMeta(currencyCode);
@@ -25,23 +22,7 @@ const escapeCsvCell = (value) => {
   return str;
 };
 
-const shareNativeFile = async (filename, data, encoding) => {
-  const result = await Filesystem.writeFile({
-    path: filename,
-    data,
-    directory: Directory.Cache,
-    ...(encoding && { encoding }),
-  });
-  await Share.share({
-    title: filename,
-    text: `SpendWise Export: ${filename}`,
-    url: result.uri,
-    dialogTitle: `Save or Share ${filename}`,
-  });
-  hapticNotification('success');
-};
-
-export const exportExpensesToCSV = async (expenses, filename = 'expenses.csv') => {
+export const exportExpensesToCSV = (expenses, filename = 'expenses.csv') => {
   const headers = ['Date', 'Title', 'Category', 'Payment Method', 'Amount', 'Description'];
   const rows = expenses.map((exp) => [
     toDateInputValue(exp.date),
@@ -57,11 +38,6 @@ export const exportExpensesToCSV = async (expenses, filename = 'expenses.csv') =
     ...rows.map((row) => row.map(escapeCsvCell).join(',')),
   ].join('\n');
 
-  if (isNativePlatform()) {
-    await shareNativeFile(filename, csvContent, Encoding.UTF8);
-    return;
-  }
-
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -73,17 +49,7 @@ export const exportExpensesToCSV = async (expenses, filename = 'expenses.csv') =
   URL.revokeObjectURL(url);
 };
 
-const savePdfDocument = async (doc, filename) => {
-  if (isNativePlatform()) {
-    const dataUri = doc.output('datauristring');
-    const base64 = dataUri.split(',')[1];
-    await shareNativeFile(filename, base64);
-    return;
-  }
-  doc.save(filename);
-};
-
-export const exportMonthlyReportPDF = async (report, currencyCode = 'INR', userName = 'User') => {
+export const exportMonthlyReportPDF = (report, currencyCode = 'INR', userName = 'User') => {
   const doc = new jsPDF();
   const monthTitle = `${MONTH_NAMES[report.month - 1]} ${report.year}`;
 
@@ -177,13 +143,10 @@ export const exportMonthlyReportPDF = async (report, currencyCode = 'INR', userN
     });
   }
 
-  await savePdfDocument(
-    doc,
-    `monthly-expense-report-${report.year}-${String(report.month).padStart(2, '0')}.pdf`
-  );
+  doc.save(`monthly-expense-report-${report.year}-${String(report.month).padStart(2, '0')}.pdf`);
 };
 
-export const exportYearlyReportPDF = async (report, currencyCode = 'INR', userName = 'User') => {
+export const exportYearlyReportPDF = (report, currencyCode = 'INR', userName = 'User') => {
   const doc = new jsPDF();
 
   doc.setFillColor(79, 70, 229);
@@ -265,5 +228,5 @@ export const exportYearlyReportPDF = async (report, currencyCode = 'INR', userNa
     });
   }
 
-  await savePdfDocument(doc, `yearly-expense-report-${report.year}.pdf`);
+  doc.save(`yearly-expense-report-${report.year}.pdf`);
 };
